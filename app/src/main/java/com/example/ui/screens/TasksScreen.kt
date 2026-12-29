@@ -21,6 +21,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.data.model.Task
+import com.example.data.model.Team
 import com.example.data.model.TeamMember
 import com.example.utils.AppLanguage
 import com.example.utils.LanguageStrings
@@ -30,6 +31,9 @@ import com.example.viewmodel.MeetSyncViewModel
 @Composable
 fun TasksScreen(
     viewModel: MeetSyncViewModel,
+    activeTeam: Team,
+    currentUserId: String,
+    currentUserName: String,
     tasks: List<Task>,
     members: List<TeamMember>,
     language: AppLanguage
@@ -135,6 +139,7 @@ fun TasksScreen(
                         TaskProgressCard(
                             task = task,
                             language = language,
+                            canDelete = task.createdByUid == currentUserId || activeTeam.ownerId == currentUserId,
                             onUpdateStatus = { newStatus, newProgress ->
                                 viewModel.updateTaskStatus(task, newStatus, newProgress)
                             },
@@ -169,6 +174,7 @@ fun TasksScreen(
     if (showAddTaskDialog) {
         AddTaskModalDialog(
             members = members,
+            defaultAssigneeName = currentUserName,
             onDismiss = { showAddTaskDialog = false },
             onConfirm = { newTask ->
                 viewModel.addTask(newTask)
@@ -182,6 +188,7 @@ fun TasksScreen(
 fun TaskProgressCard(
     task: Task,
     language: AppLanguage,
+    canDelete: Boolean = true,
     onUpdateStatus: (String, Int) -> Unit,
     onDelete: () -> Unit
 ) {
@@ -319,24 +326,25 @@ fun TaskProgressCard(
                             val p = (task.progressPercentage - 25).coerceAtLeast(0)
                             val s = if (p == 0) "TODO" else "IN_PROGRESS"
                             onUpdateStatus(s, p)
-                        },
-                        modifier = Modifier.size(28.dp)
+                        }
                     ) {
-                        Icon(imageVector = Icons.Default.Remove, contentDescription = "Kurang Progres", modifier = Modifier.size(16.dp))
+                        Icon(imageVector = Icons.Default.Remove, contentDescription = "Kurang Progres", modifier = Modifier.size(18.dp))
                     }
                     IconButton(
                         onClick = {
                             val p = (task.progressPercentage + 25).coerceAtMost(100)
                             val s = if (p == 100) "COMPLETED" else "IN_PROGRESS"
                             onUpdateStatus(s, p)
-                        },
-                        modifier = Modifier.size(28.dp)
+                        }
                     ) {
-                        Icon(imageVector = Icons.Default.Add, contentDescription = "Tambah Progres", modifier = Modifier.size(16.dp))
+                        Icon(imageVector = Icons.Default.Add, contentDescription = "Tambah Progres", modifier = Modifier.size(18.dp))
                     }
                 }
 
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(4.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
                     if (task.status != "COMPLETED") {
                         TextButton(
                             onClick = { onUpdateStatus("COMPLETED", 100) },
@@ -346,16 +354,15 @@ fun TaskProgressCard(
                         }
                     }
 
-                    IconButton(
-                        onClick = onDelete,
-                        modifier = Modifier.size(32.dp)
-                    ) {
-                        Icon(
-                            imageVector = Icons.Default.DeleteOutline,
-                            contentDescription = "Hapus Tugas",
-                            tint = MaterialTheme.colorScheme.error,
-                            modifier = Modifier.size(18.dp)
-                        )
+                    if (canDelete) {
+                        IconButton(onClick = onDelete) {
+                            Icon(
+                                imageVector = Icons.Default.DeleteOutline,
+                                contentDescription = "Hapus Tugas",
+                                tint = MaterialTheme.colorScheme.error,
+                                modifier = Modifier.size(20.dp)
+                            )
+                        }
                     }
                 }
             }
@@ -366,13 +373,16 @@ fun TaskProgressCard(
 @Composable
 fun AddTaskModalDialog(
     members: List<TeamMember>,
+    defaultAssigneeName: String = "",
     onDismiss: () -> Unit,
     onConfirm: (Task) -> Unit
 ) {
     var title by remember { mutableStateOf("") }
     var description by remember { mutableStateOf("") }
-    var assigneeName by remember { mutableStateOf(members.firstOrNull()?.name ?: "Budi Santoso") }
-    var assigneeRole by remember { mutableStateOf(members.firstOrNull()?.role ?: "Lead Engineer") }
+    var assigneeName by remember {
+        mutableStateOf(members.firstOrNull()?.displayName ?: defaultAssigneeName.ifBlank { "Anggota Tim" })
+    }
+    var assigneeRole by remember { mutableStateOf(members.firstOrNull()?.role ?: "Anggota Tim") }
     var priority by remember { mutableStateOf("HIGH") }
 
     AlertDialog(

@@ -1,0 +1,362 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // --- Helper Primitives ---
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isValidInviteCode(code) {
+      return code is string && code.size() == 6 && code.matches('^[A-Z0-9]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isValidTimestamp(ts) {
+      return ts is timestamp && ts <= request.time;
+    }
+
+    function teamPath(teamId) {
+      return /databases/$(database)/documents/teams/$(teamId);
+    }
+
+    function isTeamMember(teamId) {
+      return isSignedIn() &&
+             exists(teamPath(teamId)) &&
+             request.auth.uid in get(teamPath(teamId)).data.memberUids;
+    }
+
+    function isTeamMemberAfter(teamId) {
+      return isSignedIn() &&
+             existsAfter(teamPath(teamId)) &&
+             request.auth.uid in getAfter(teamPath(teamId)).data.memberUids;
+    }
+
+    function isTeamOwner(teamId) {
+      return isSignedIn() &&
+             exists(teamPath(teamId)) &&
+             get(teamPath(teamId)).data.ownerId == request.auth.uid;
+    }
+
+    // --- Schema Validation Helpers ---
+    function isValidUserProfile(data) {
+      return data.userId is string && isValidId(data.userId) &&
+             data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 100 &&
+             (!('email' in data) || (data.email is string && data.email.size() <= 200)) &&
+             data.activeTeamId is string && (data.activeTeamId == '' || isValidId(data.activeTeamId)) &&
+             isValidTimestamp(data.createdAt) &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidTeam(data) {
+      return data.name is string && data.name.size() >= 1 && data.name.size() <= 80 &&
+             data.inviteCode is string && isValidInviteCode(data.inviteCode) &&
+             data.ownerId is string && isValidId(data.ownerId) &&
+             data.memberUids is list && data.memberUids.size() >= 1 && data.memberUids.size() <= 50 &&
+             data.memberUids[0] is string &&
+             isValidTimestamp(data.createdAt) &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidTeamInvite(data) {
+      return data.teamId is string && isValidId(data.teamId) &&
+             data.teamName is string && data.teamName.size() >= 1 && data.teamName.size() <= 80 &&
+             data.ownerId is string && isValidId(data.ownerId) &&
+             isValidTimestamp(data.createdAt);
+    }
+
+    function isValidTeamMember(data) {
+      return data.ownerUid is string && isValidId(data.ownerUid) &&
+             data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 100 &&
+             data.role is string && data.role.size() >= 1 && data.role.size() <= 80 &&
+             data.avatarInitials is string && data.avatarInitials.size() >= 1 && data.avatarInitials.size() <= 3 &&
+             data.tasksCompleted is int && data.tasksCompleted >= 0 && data.tasksCompleted <= 100000 &&
+             data.tasksPending is int && data.tasksPending >= 0 && data.tasksPending <= 100000 &&
+             data.efficiencyScore is int && data.efficiencyScore >= 0 && data.efficiencyScore <= 100 &&
+             isValidTimestamp(data.createdAt) &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidMeeting(data) {
+      return data.title is string && data.title.size() >= 1 && data.title.size() <= 120 &&
+             data.description is string && data.description.size() <= 1000 &&
+             data.dateMillis is int && data.dateMillis > 0 &&
+             data.startTime is string && data.startTime.size() >= 1 && data.startTime.size() <= 20 &&
+             data.endTime is string && data.endTime.size() >= 1 && data.endTime.size() <= 20 &&
+             data.location is string && data.location.size() <= 300 &&
+             data.category in ['Strategy', 'Sprint', 'Client', 'Sync', 'Retrospective'] &&
+             data.priority in ['HIGH', 'MEDIUM', 'LOW'] &&
+             data.attendeeNames is string && data.attendeeNames.size() <= 500 &&
+             data.syncedToGoogleCalendar is bool &&
+             data.googleCalendarEventId is string && data.googleCalendarEventId.size() <= 200 &&
+             data.completed is bool &&
+             data.notificationSet is bool &&
+             data.createdByUid is string && isValidId(data.createdByUid) &&
+             isValidTimestamp(data.createdAt) &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidTask(data) {
+      return (!('meetingId' in data) || (data.meetingId is string && data.meetingId.size() <= 128)) &&
+             data.title is string && data.title.size() >= 1 && data.title.size() <= 150 &&
+             data.description is string && data.description.size() <= 1000 &&
+             data.assigneeName is string && data.assigneeName.size() >= 1 && data.assigneeName.size() <= 100 &&
+             data.assigneeRole is string && data.assigneeRole.size() <= 100 &&
+             data.status in ['TODO', 'IN_PROGRESS', 'UNDER_REVIEW', 'COMPLETED'] &&
+             data.progressPercentage is int && data.progressPercentage >= 0 && data.progressPercentage <= 100 &&
+             data.dueDateMillis is int && data.dueDateMillis > 0 &&
+             data.priority in ['HIGH', 'MEDIUM', 'LOW'] &&
+             data.sharedWithTeam is bool &&
+             data.lastUpdatedMillis is int && data.lastUpdatedMillis > 0 &&
+             data.createdByUid is string && isValidId(data.createdByUid) &&
+             isValidTimestamp(data.createdAt) &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidNotification(data) {
+      return data.title is string && data.title.size() >= 1 && data.title.size() <= 150 &&
+             data.message is string && data.message.size() >= 1 && data.message.size() <= 500 &&
+             data.timestampMillis is int && data.timestampMillis > 0 &&
+             data.type in ['DEADLINE', 'TASK_UPDATE', 'CALENDAR_SYNC', 'TEAM_ALERT'] &&
+             data.read is bool &&
+             data.createdByUid is string && isValidId(data.createdByUid) &&
+             isValidTimestamp(data.createdAt) &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    // --- /users/{userId} (Private PII + active team pointer) ---
+    match /users/{userId} {
+      allow get: if isOwner(userId) && isValidId(userId);
+      allow list: if false;
+
+      allow create: if isOwner(userId) &&
+                       isValidId(userId) &&
+                       isValidUserProfile(incoming()) &&
+                       incoming().userId == request.auth.uid &&
+                       incoming().keys().hasAll(['userId', 'displayName', 'activeTeamId', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['userId', 'displayName', 'email', 'activeTeamId', 'createdAt', 'updatedAt']);
+
+      allow update: if isOwner(userId) &&
+                       isValidId(userId) &&
+                       isValidUserProfile(incoming()) &&
+                       incoming().userId == existing().userId &&
+                       incoming().createdAt == existing().createdAt &&
+                       incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'email', 'activeTeamId', 'updatedAt']);
+
+      allow delete: if isOwner(userId) && isValidId(userId);
+    }
+
+    // --- /team_invites/{inviteCode} (Exact-code lookup only, no enumeration) ---
+    match /team_invites/{inviteCode} {
+      allow get: if isSignedIn() && isValidInviteCode(inviteCode);
+      allow list: if false;
+
+      allow create: if isSignedIn() &&
+                       isValidInviteCode(inviteCode) &&
+                       isValidTeamInvite(incoming()) &&
+                       incoming().ownerId == request.auth.uid &&
+                       incoming().keys().hasAll(['teamId', 'teamName', 'ownerId', 'createdAt']) &&
+                       incoming().keys().hasOnly(['teamId', 'teamName', 'ownerId', 'createdAt']) &&
+                       existsAfter(teamPath(incoming().teamId)) &&
+                       getAfter(teamPath(incoming().teamId)).data.ownerId == request.auth.uid &&
+                       getAfter(teamPath(incoming().teamId)).data.inviteCode == inviteCode;
+
+      allow update: if false;
+      allow delete: if isSignedIn() && isValidInviteCode(inviteCode) && existing().ownerId == request.auth.uid;
+    }
+
+    // --- /teams/{teamId} ---
+    match /teams/{teamId} {
+      allow get: if isSignedIn() && isValidId(teamId) && request.auth.uid in existing().memberUids;
+      allow list: if isSignedIn() && request.auth.uid in resource.data.memberUids;
+
+      allow create: if isSignedIn() &&
+                       isValidId(teamId) &&
+                       isValidTeam(incoming()) &&
+                       incoming().ownerId == request.auth.uid &&
+                       incoming().memberUids == [request.auth.uid] &&
+                       incoming().keys().hasAll(['name', 'inviteCode', 'ownerId', 'memberUids', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['name', 'inviteCode', 'ownerId', 'memberUids', 'createdAt', 'updatedAt']);
+
+      allow update: if isSignedIn() &&
+                       isValidId(teamId) &&
+                       isValidTeam(incoming()) &&
+                       incoming().ownerId == existing().ownerId &&
+                       incoming().inviteCode == existing().inviteCode &&
+                       incoming().createdAt == existing().createdAt &&
+                       (
+                         // Action 1: Owner renames team
+                         (
+                           existing().ownerId == request.auth.uid &&
+                           incoming().diff(existing()).affectedKeys().hasOnly(['name', 'updatedAt'])
+                         ) ||
+                         // Action 2: Authenticated user joins team via existing invite code
+                         (
+                           !(request.auth.uid in existing().memberUids) &&
+                           incoming().memberUids.size() == existing().memberUids.size() + 1 &&
+                           incoming().memberUids.hasAll(existing().memberUids) &&
+                           request.auth.uid in incoming().memberUids &&
+                           incoming().memberUids.size() <= 50 &&
+                           incoming().diff(existing()).affectedKeys().hasOnly(['memberUids', 'updatedAt']) &&
+                           exists(/databases/$(database)/documents/team_invites/$(existing().inviteCode)) &&
+                           get(/databases/$(database)/documents/team_invites/$(existing().inviteCode)).data.teamId == teamId
+                         ) ||
+                         // Action 3: Non-owner member leaves team (removes only self)
+                         (
+                           request.auth.uid in existing().memberUids &&
+                           existing().ownerId != request.auth.uid &&
+                           !(request.auth.uid in incoming().memberUids) &&
+                           existing().memberUids.hasAll(incoming().memberUids) &&
+                           incoming().memberUids.size() == existing().memberUids.size() - 1 &&
+                           incoming().diff(existing()).affectedKeys().hasOnly(['memberUids', 'updatedAt'])
+                         )
+                       );
+
+      allow delete: if isSignedIn() && isValidId(teamId) && existing().ownerId == request.auth.uid;
+
+      // --- /teams/{teamId}/members/{memberId} ---
+      match /members/{memberId} {
+        allow get: if isValidId(teamId) && isValidId(memberId) && isTeamMember(teamId);
+        allow list: if isValidId(teamId) && isTeamMember(teamId);
+
+        allow create: if isSignedIn() &&
+                         isValidId(teamId) &&
+                         isValidId(memberId) &&
+                         request.auth.uid == memberId &&
+                         isValidTeamMember(incoming()) &&
+                         incoming().ownerUid == request.auth.uid &&
+                         incoming().keys().hasAll(['ownerUid', 'displayName', 'role', 'avatarInitials', 'tasksCompleted', 'tasksPending', 'efficiencyScore', 'createdAt', 'updatedAt']) &&
+                         incoming().keys().hasOnly(['ownerUid', 'displayName', 'role', 'avatarInitials', 'tasksCompleted', 'tasksPending', 'efficiencyScore', 'createdAt', 'updatedAt']) &&
+                         isTeamMemberAfter(teamId);
+
+        allow update: if isSignedIn() &&
+                         isValidId(teamId) &&
+                         isValidId(memberId) &&
+                         isValidTeamMember(incoming()) &&
+                         isTeamMember(teamId) &&
+                         incoming().ownerUid == existing().ownerUid &&
+                         incoming().createdAt == existing().createdAt &&
+                         (
+                           (request.auth.uid == memberId && incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'role', 'avatarInitials', 'tasksCompleted', 'tasksPending', 'efficiencyScore', 'updatedAt'])) ||
+                           incoming().diff(existing()).affectedKeys().hasOnly(['tasksCompleted', 'tasksPending', 'efficiencyScore', 'updatedAt'])
+                         );
+
+        allow delete: if isSignedIn() &&
+                         isValidId(teamId) &&
+                         isValidId(memberId) &&
+                         (request.auth.uid == memberId || isTeamOwner(teamId));
+      }
+
+      // --- /teams/{teamId}/meetings/{meetingId} ---
+      match /meetings/{meetingId} {
+        allow get: if isValidId(teamId) && isValidId(meetingId) && isTeamMember(teamId);
+        allow list: if isValidId(teamId) && isTeamMember(teamId);
+
+        allow create: if isSignedIn() &&
+                         isValidId(teamId) &&
+                         isValidId(meetingId) &&
+                         isValidMeeting(incoming()) &&
+                         incoming().createdByUid == request.auth.uid &&
+                         incoming().keys().hasAll(['title', 'description', 'dateMillis', 'startTime', 'endTime', 'location', 'category', 'priority', 'attendeeNames', 'syncedToGoogleCalendar', 'googleCalendarEventId', 'completed', 'notificationSet', 'createdByUid', 'createdAt', 'updatedAt']) &&
+                         incoming().keys().hasOnly(['title', 'description', 'dateMillis', 'startTime', 'endTime', 'location', 'category', 'priority', 'attendeeNames', 'syncedToGoogleCalendar', 'googleCalendarEventId', 'completed', 'notificationSet', 'createdByUid', 'createdAt', 'updatedAt']) &&
+                         isTeamMember(teamId);
+
+        allow update: if isSignedIn() &&
+                         isValidId(teamId) &&
+                         isValidId(meetingId) &&
+                         isValidMeeting(incoming()) &&
+                         isTeamMember(teamId) &&
+                         incoming().createdByUid == existing().createdByUid &&
+                         incoming().createdAt == existing().createdAt &&
+                         incoming().diff(existing()).affectedKeys().hasOnly(['title', 'description', 'dateMillis', 'startTime', 'endTime', 'location', 'category', 'priority', 'attendeeNames', 'syncedToGoogleCalendar', 'googleCalendarEventId', 'completed', 'notificationSet', 'updatedAt']);
+
+        allow delete: if isSignedIn() &&
+                         isValidId(teamId) &&
+                         isValidId(meetingId) &&
+                         isTeamMember(teamId) &&
+                         (existing().createdByUid == request.auth.uid || isTeamOwner(teamId));
+      }
+
+      // --- /teams/{teamId}/tasks/{taskId} ---
+      match /tasks/{taskId} {
+        allow get: if isValidId(teamId) && isValidId(taskId) && isTeamMember(teamId);
+        allow list: if isValidId(teamId) && isTeamMember(teamId);
+
+        allow create: if isSignedIn() &&
+                         isValidId(teamId) &&
+                         isValidId(taskId) &&
+                         isValidTask(incoming()) &&
+                         incoming().createdByUid == request.auth.uid &&
+                         incoming().keys().hasAll(['title', 'description', 'assigneeName', 'assigneeRole', 'status', 'progressPercentage', 'dueDateMillis', 'priority', 'sharedWithTeam', 'lastUpdatedMillis', 'createdByUid', 'createdAt', 'updatedAt']) &&
+                         incoming().keys().hasOnly(['meetingId', 'title', 'description', 'assigneeName', 'assigneeRole', 'status', 'progressPercentage', 'dueDateMillis', 'priority', 'sharedWithTeam', 'lastUpdatedMillis', 'createdByUid', 'createdAt', 'updatedAt']) &&
+                         isTeamMember(teamId);
+
+        allow update: if isSignedIn() &&
+                         isValidId(teamId) &&
+                         isValidId(taskId) &&
+                         isValidTask(incoming()) &&
+                         isTeamMember(teamId) &&
+                         incoming().createdByUid == existing().createdByUid &&
+                         incoming().createdAt == existing().createdAt &&
+                         incoming().diff(existing()).affectedKeys().hasOnly(['meetingId', 'title', 'description', 'assigneeName', 'assigneeRole', 'status', 'progressPercentage', 'dueDateMillis', 'priority', 'sharedWithTeam', 'lastUpdatedMillis', 'updatedAt']);
+
+        allow delete: if isSignedIn() &&
+                         isValidId(teamId) &&
+                         isValidId(taskId) &&
+                         isTeamMember(teamId) &&
+                         (existing().createdByUid == request.auth.uid || isTeamOwner(teamId));
+      }
+
+      // --- /teams/{teamId}/notifications/{notificationId} ---
+      match /notifications/{notificationId} {
+        allow get: if isValidId(teamId) && isValidId(notificationId) && isTeamMember(teamId);
+        allow list: if isValidId(teamId) && isTeamMember(teamId);
+
+        allow create: if isSignedIn() &&
+                         isValidId(teamId) &&
+                         isValidId(notificationId) &&
+                         isValidNotification(incoming()) &&
+                         incoming().createdByUid == request.auth.uid &&
+                         incoming().keys().hasAll(['title', 'message', 'timestampMillis', 'type', 'read', 'createdByUid', 'createdAt', 'updatedAt']) &&
+                         incoming().keys().hasOnly(['title', 'message', 'timestampMillis', 'type', 'read', 'createdByUid', 'createdAt', 'updatedAt']) &&
+                         isTeamMember(teamId);
+
+        allow update: if isSignedIn() &&
+                         isValidId(teamId) &&
+                         isValidId(notificationId) &&
+                         isValidNotification(incoming()) &&
+                         isTeamMember(teamId) &&
+                         incoming().createdByUid == existing().createdByUid &&
+                         incoming().createdAt == existing().createdAt &&
+                         incoming().diff(existing()).affectedKeys().hasOnly(['read', 'updatedAt']);
+
+        allow delete: if isSignedIn() &&
+                         isValidId(teamId) &&
+                         isValidId(notificationId) &&
+                         isTeamMember(teamId) &&
+                         (existing().createdByUid == request.auth.uid || isTeamOwner(teamId));
+      }
+    }
+  }
+}

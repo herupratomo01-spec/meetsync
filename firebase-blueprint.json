@@ -1,0 +1,153 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Private user profile and active team pointer isolated to the owning user.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "Firebase Auth UID of the owner." },
+        "displayName": { "type": "string", "description": "User display name from Google Sign-In." },
+        "email": { "type": "string", "description": "Private email address (owner-read only)." },
+        "activeTeamId": { "type": "string", "description": "ID of the currently selected team, or empty string." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp written via FieldValue.serverTimestamp()." },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp written via FieldValue.serverTimestamp()." }
+      },
+      "required": ["userId", "displayName", "activeTeamId", "createdAt", "updatedAt"]
+    },
+    "Team": {
+      "title": "Team",
+      "description": "Shared workspace linking team members for real-time collaboration.",
+      "type": "object",
+      "properties": {
+        "name": { "type": "string", "description": "Display name of the team." },
+        "inviteCode": { "type": "string", "description": "6-character uppercase alphanumeric invite code." },
+        "ownerId": { "type": "string", "description": "UID of the team creator/owner." },
+        "memberUids": { "type": "array", "description": "Bounded list (max 50) of member Firebase Auth UIDs." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp written via FieldValue.serverTimestamp()." },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp written via FieldValue.serverTimestamp()." }
+      },
+      "required": ["name", "inviteCode", "ownerId", "memberUids", "createdAt", "updatedAt"]
+    },
+    "TeamInvite": {
+      "title": "TeamInvite",
+      "description": "Exact-code invite lookup document mapping a 6-character code to a teamId.",
+      "type": "object",
+      "properties": {
+        "teamId": { "type": "string", "description": "Target team document ID." },
+        "teamName": { "type": "string", "description": "Display name of the target team." },
+        "ownerId": { "type": "string", "description": "UID of the team creator." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp written via FieldValue.serverTimestamp()." }
+      },
+      "required": ["teamId", "teamName", "ownerId", "createdAt"]
+    },
+    "TeamMember": {
+      "title": "TeamMember",
+      "description": "Shared non-PII team member profile inside a team workspace.",
+      "type": "object",
+      "properties": {
+        "ownerUid": { "type": "string", "description": "UID of this member." },
+        "displayName": { "type": "string", "description": "Member display name." },
+        "role": { "type": "string", "description": "Member role within the team." },
+        "avatarInitials": { "type": "string", "description": "1-3 character avatar initials." },
+        "tasksCompleted": { "type": "integer", "description": "Count of completed tasks." },
+        "tasksPending": { "type": "integer", "description": "Count of pending tasks." },
+        "efficiencyScore": { "type": "integer", "description": "Efficiency percentage (0-100)." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp written via FieldValue.serverTimestamp()." },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp written via FieldValue.serverTimestamp()." }
+      },
+      "required": ["ownerUid", "displayName", "role", "avatarInitials", "tasksCompleted", "tasksPending", "efficiencyScore", "createdAt", "updatedAt"]
+    },
+    "Meeting": {
+      "title": "Meeting",
+      "description": "Shared meeting agenda inside a team workspace.",
+      "type": "object",
+      "properties": {
+        "title": { "type": "string", "description": "Meeting title." },
+        "description": { "type": "string", "description": "Meeting description." },
+        "dateMillis": { "type": "integer", "description": "Meeting date epoch millis." },
+        "startTime": { "type": "string", "description": "Start time string (e.g. 09:00)." },
+        "endTime": { "type": "string", "description": "End time string (e.g. 10:00)." },
+        "location": { "type": "string", "description": "Meeting room or Meet link." },
+        "category": { "type": "string", "enum": ["Strategy", "Sprint", "Client", "Sync", "Retrospective"], "description": "Meeting category." },
+        "priority": { "type": "string", "enum": ["HIGH", "MEDIUM", "LOW"], "description": "Priority level." },
+        "attendeeNames": { "type": "string", "description": "Comma-separated attendee names." },
+        "syncedToGoogleCalendar": { "type": "boolean", "description": "Whether synced to Google Calendar." },
+        "googleCalendarEventId": { "type": "string", "description": "Optional Google Calendar event ID." },
+        "completed": { "type": "boolean", "description": "Whether the meeting is completed." },
+        "notificationSet": { "type": "boolean", "description": "Whether reminder notification is enabled." },
+        "createdByUid": { "type": "string", "description": "UID of the creator." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp written via FieldValue.serverTimestamp()." },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp written via FieldValue.serverTimestamp()." }
+      },
+      "required": ["title", "description", "dateMillis", "startTime", "endTime", "location", "category", "priority", "attendeeNames", "syncedToGoogleCalendar", "googleCalendarEventId", "completed", "notificationSet", "createdByUid", "createdAt", "updatedAt"]
+    },
+    "Task": {
+      "title": "Task",
+      "description": "Shared collaborative task inside a team workspace.",
+      "type": "object",
+      "properties": {
+        "meetingId": { "type": "string", "description": "Optional linked meeting document ID." },
+        "title": { "type": "string", "description": "Task title." },
+        "description": { "type": "string", "description": "Task details." },
+        "assigneeName": { "type": "string", "description": "Assigned team member name." },
+        "assigneeRole": { "type": "string", "description": "Assigned member role." },
+        "status": { "type": "string", "enum": ["TODO", "IN_PROGRESS", "UNDER_REVIEW", "COMPLETED"], "description": "Task status." },
+        "progressPercentage": { "type": "integer", "description": "Completion percentage (0-100)." },
+        "dueDateMillis": { "type": "integer", "description": "Due date epoch millis." },
+        "priority": { "type": "string", "enum": ["HIGH", "MEDIUM", "LOW"], "description": "Task priority." },
+        "sharedWithTeam": { "type": "boolean", "description": "Whether visible to the team." },
+        "lastUpdatedMillis": { "type": "integer", "description": "Client display timestamp in epoch millis." },
+        "createdByUid": { "type": "string", "description": "UID of the creator." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp written via FieldValue.serverTimestamp()." },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp written via FieldValue.serverTimestamp()." }
+      },
+      "required": ["title", "description", "assigneeName", "assigneeRole", "status", "progressPercentage", "dueDateMillis", "priority", "sharedWithTeam", "lastUpdatedMillis", "createdByUid", "createdAt", "updatedAt"]
+    },
+    "NotificationLog": {
+      "title": "NotificationLog",
+      "description": "Shared activity and notification feed item for a team.",
+      "type": "object",
+      "properties": {
+        "title": { "type": "string", "description": "Notification title." },
+        "message": { "type": "string", "description": "Notification body text." },
+        "timestampMillis": { "type": "integer", "description": "Display epoch millis." },
+        "type": { "type": "string", "enum": ["DEADLINE", "TASK_UPDATE", "CALENDAR_SYNC", "TEAM_ALERT"], "description": "Notification category." },
+        "read": { "type": "boolean", "description": "Whether marked read." },
+        "createdByUid": { "type": "string", "description": "UID of the creator." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp written via FieldValue.serverTimestamp()." },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp written via FieldValue.serverTimestamp()." }
+      },
+      "required": ["title", "message", "timestampMillis", "type", "read", "createdByUid", "createdAt", "updatedAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Private user profile and active team ID, accessible only to the owning user."
+    },
+    "/team_invites/{inviteCode}": {
+      "schema": { "$ref": "#/entities/TeamInvite" },
+      "description": "Exact-code invite lookup mapping a 6-character code to a teamId."
+    },
+    "/teams/{teamId}": {
+      "schema": { "$ref": "#/entities/Team" },
+      "description": "Shared team workspace document."
+    },
+    "/teams/{teamId}/members/{memberId}": {
+      "schema": { "$ref": "#/entities/TeamMember" },
+      "description": "Shared non-PII profiles of members belonging to the team."
+    },
+    "/teams/{teamId}/meetings/{meetingId}": {
+      "schema": { "$ref": "#/entities/Meeting" },
+      "description": "Real-time shared meeting agendas for the team."
+    },
+    "/teams/{teamId}/tasks/{taskId}": {
+      "schema": { "$ref": "#/entities/Task" },
+      "description": "Real-time shared tasks and progress updates for the team."
+    },
+    "/teams/{teamId}/notifications/{notificationId}": {
+      "schema": { "$ref": "#/entities/NotificationLog" },
+      "description": "Real-time shared team activity and alert feed."
+    }
+  }
+}

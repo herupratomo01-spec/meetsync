@@ -28,6 +28,7 @@ fun TopNavBar(
     isDarkMode: Boolean,
     unreadNotificationCount: Int,
     isRealtimeSyncActive: Boolean,
+    activeTeamName: String = "",
     onToggleDarkMode: () -> Unit,
     onToggleLanguage: () -> Unit,
     onOpenNotifications: () -> Unit
@@ -85,9 +86,12 @@ fun TopNavBar(
                             )
                         }
                         Text(
-                            text = if (isRealtimeSyncActive) "Live Sync" else "Offline",
+                            text = if (activeTeamName.isNotBlank()) {
+                                if (isRealtimeSyncActive) "$activeTeamName • Live" else activeTeamName
+                            } else if (isRealtimeSyncActive) "Live Sync" else "Offline",
                             style = MaterialTheme.typography.labelSmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            maxLines = 1
                         )
                     }
                 }

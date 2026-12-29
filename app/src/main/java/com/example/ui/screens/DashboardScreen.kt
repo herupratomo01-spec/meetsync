@@ -28,6 +28,7 @@ import com.example.R
 import com.example.data.model.Meeting
 import com.example.data.model.NotificationLog
 import com.example.data.model.Task
+import com.example.data.model.Team
 import com.example.data.model.TeamMember
 import com.example.utils.AppLanguage
 import com.example.utils.LanguageStrings
@@ -38,6 +39,8 @@ import java.util.*
 @Composable
 fun DashboardScreen(
     viewModel: MeetSyncViewModel,
+    activeTeam: Team,
+    currentUserId: String,
     meetings: List<Meeting>,
     tasks: List<Task>,
     members: List<TeamMember>,
@@ -153,54 +156,97 @@ fun DashboardScreen(
             }
         }
 
-        // Real-Time Peer Sync Live Trigger Banner
+        // Live Team Invite Code Card
         item {
             Card(
                 colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer),
                 shape = RoundedCornerShape(16.dp),
                 modifier = Modifier.fillMaxWidth()
             ) {
-                Row(
+                Column(
                     modifier = Modifier
                         .fillMaxWidth()
                         .padding(16.dp),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
+                    verticalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
-                    Column(modifier = Modifier.weight(1f)) {
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(6.dp)
-                        ) {
-                            Icon(
-                                imageVector = Icons.Default.Sync,
-                                contentDescription = null,
-                                tint = MaterialTheme.colorScheme.primary,
-                                modifier = Modifier.size(18.dp)
-                            )
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Column(modifier = Modifier.weight(1f)) {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(6.dp)
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Default.Groups,
+                                    contentDescription = null,
+                                    tint = MaterialTheme.colorScheme.primary,
+                                    modifier = Modifier.size(18.dp)
+                                )
+                                Text(
+                                    text = "${activeTeam.name} • ${members.size.coerceAtLeast(activeTeam.memberUids.size)} Anggota",
+                                    style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
+                                    color = MaterialTheme.colorScheme.onPrimaryContainer
+                                )
+                            }
                             Text(
-                                text = LanguageStrings.get("live_feed_title", language),
-                                style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
-                                color = MaterialTheme.colorScheme.onPrimaryContainer
+                                text = "Bagikan kode ini agar rekan tim langsung terhubung:",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.85f)
                             )
                         }
-                        Text(
-                            text = LanguageStrings.get("live_feed_syncing", language),
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.8f)
-                        )
+                        Surface(
+                            color = MaterialTheme.colorScheme.surface,
+                            shape = RoundedCornerShape(10.dp)
+                        ) {
+                            Text(
+                                text = activeTeam.inviteCode,
+                                style = MaterialTheme.typography.titleMedium.copy(
+                                    fontWeight = FontWeight.Bold,
+                                    letterSpacing = 2.sp
+                                ),
+                                color = MaterialTheme.colorScheme.primary,
+                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)
+                            )
+                        }
                     }
 
-                    Button(
-                        onClick = { viewModel.triggerSimulatedRealtimeUpdate(context) },
-                        colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.primary),
-                        shape = RoundedCornerShape(12.dp),
-                        modifier = Modifier.testTag("btn_trigger_realtime_sync")
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
-                        Text(
-                            text = "⚡ Simulasi Sync",
-                            fontSize = 12.sp
-                        )
+                        OutlinedButton(
+                            onClick = { viewModel.copyInviteCode(context, activeTeam.inviteCode) },
+                            shape = RoundedCornerShape(10.dp),
+                            modifier = Modifier
+                                .weight(1f)
+                                .testTag("btn_copy_invite_code")
+                        ) {
+                            Icon(
+                                imageVector = Icons.Default.ContentCopy,
+                                contentDescription = null,
+                                modifier = Modifier.size(16.dp)
+                            )
+                            Spacer(modifier = Modifier.width(6.dp))
+                            Text("Salin Kode", fontSize = 12.sp)
+                        }
+                        Button(
+                            onClick = { viewModel.shareInviteCode(context, activeTeam.name, activeTeam.inviteCode) },
+                            shape = RoundedCornerShape(10.dp),
+                            modifier = Modifier
+                                .weight(1f)
+                                .testTag("btn_share_invite_code")
+                        ) {
+                            Icon(
+                                imageVector = Icons.Default.Share,
+                                contentDescription = null,
+                                modifier = Modifier.size(16.dp)
+                            )
+                            Spacer(modifier = Modifier.width(6.dp))
+                            Text("Undang Tim", fontSize = 12.sp)
+                        }
                     }
                 }
             }
@@ -249,6 +295,7 @@ fun DashboardScreen(
                 MeetingItemCard(
                     meeting = meeting,
                     language = language,
+                    canDelete = meeting.createdByUid == currentUserId || activeTeam.ownerId == currentUserId,
                     onSyncCalendar = { viewModel.syncMeetingToGoogleCalendar(context, meeting) },
                     onDelete = { viewModel.deleteMeeting(meeting) }
                 )
@@ -360,6 +407,7 @@ fun StatCard(
 fun MeetingItemCard(
     meeting: Meeting,
     language: AppLanguage,
+    canDelete: Boolean = true,
     onSyncCalendar: () -> Unit,
     onDelete: () -> Unit
 ) {
@@ -466,7 +514,7 @@ fun MeetingItemCard(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(4.dp)
                 ) {
-                    if (meeting.isSyncedToGoogleCalendar) {
+                    if (meeting.syncedToGoogleCalendar) {
                         Icon(
                             imageVector = Icons.Default.CheckCircle,
                             contentDescription = "Synced",
@@ -494,16 +542,15 @@ fun MeetingItemCard(
                     }
                 }
 
-                IconButton(
-                    onClick = onDelete,
-                    modifier = Modifier.size(32.dp)
-                ) {
-                    Icon(
-                        imageVector = Icons.Default.DeleteOutline,
-                        contentDescription = "Hapus Meeting",
-                        tint = MaterialTheme.colorScheme.error,
-                        modifier = Modifier.size(18.dp)
-                    )
+                if (canDelete) {
+                    IconButton(onClick = onDelete) {
+                        Icon(
+                            imageVector = Icons.Default.DeleteOutline,
+                            contentDescription = "Hapus Meeting",
+                            tint = MaterialTheme.colorScheme.error,
+                            modifier = Modifier.size(20.dp)
+                        )
+                    }
                 }
             }
         }

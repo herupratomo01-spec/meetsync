@@ -116,7 +116,7 @@ fun NotificationSheet(
                     items(notifications, key = { "notif_${it.id}" }) { notif ->
                         Card(
                             colors = CardDefaults.cardColors(
-                                containerColor = if (notif.isRead) MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f) else MaterialTheme.colorScheme.surfaceVariant
+                                containerColor = if (notif.read) MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f) else MaterialTheme.colorScheme.surfaceVariant
                             ),
                             shape = RoundedCornerShape(12.dp),
                             modifier = Modifier.fillMaxWidth()
@@ -165,7 +165,7 @@ fun NotificationSheet(
                                             color = MaterialTheme.colorScheme.onSurface
                                         )
                                         Text(
-                                            text = dateFormat.format(Date(notif.timestamp)),
+                                            text = dateFormat.format(Date(notif.timestampMillis)),
                                             style = MaterialTheme.typography.labelSmall,
                                             color = MaterialTheme.colorScheme.onSurfaceVariant
                                         )

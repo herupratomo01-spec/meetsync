@@ -18,6 +18,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.data.model.Meeting
+import com.example.data.model.Team
+import com.example.data.model.TeamMember
 import com.example.utils.AppLanguage
 import com.example.utils.LanguageStrings
 import com.example.viewmodel.MeetSyncViewModel
@@ -26,7 +28,10 @@ import com.example.viewmodel.MeetSyncViewModel
 @Composable
 fun MeetingsScreen(
     viewModel: MeetSyncViewModel,
+    activeTeam: Team,
+    currentUserId: String,
     meetings: List<Meeting>,
+    members: List<TeamMember>,
     language: AppLanguage
 ) {
     val context = LocalContext.current
@@ -107,6 +112,7 @@ fun MeetingsScreen(
                         MeetingItemCard(
                             meeting = meeting,
                             language = language,
+                            canDelete = meeting.createdByUid == currentUserId || activeTeam.ownerId == currentUserId,
                             onSyncCalendar = { viewModel.syncMeetingToGoogleCalendar(context, meeting) },
                             onDelete = { viewModel.deleteMeeting(meeting) }
                         )
@@ -138,6 +144,7 @@ fun MeetingsScreen(
 
     if (showAddDialog) {
         AddMeetingModalDialog(
+            defaultAttendees = members.joinToString(", ") { it.displayName },
             onDismiss = { showAddDialog = false },
             onConfirm = { newMeeting ->
                 viewModel.addMeeting(newMeeting)
@@ -149,6 +156,7 @@ fun MeetingsScreen(
 
 @Composable
 fun AddMeetingModalDialog(
+    defaultAttendees: String = "",
     onDismiss: () -> Unit,
     onConfirm: (Meeting) -> Unit
 ) {
@@ -156,10 +164,10 @@ fun AddMeetingModalDialog(
     var description by remember { mutableStateOf("") }
     var startTime by remember { mutableStateOf("10:00") }
     var endTime by remember { mutableStateOf("11:00") }
-    var location by remember { mutableStateOf("Google Meet (meet.google.com/sync)") }
+    var location by remember { mutableStateOf("Google Meet") }
     var category by remember { mutableStateOf("Sprint") }
     var priority by remember { mutableStateOf("HIGH") }
-    var attendees by remember { mutableStateOf("Andi Pratama, Siti Rahma, Budi Santoso") }
+    var attendees by remember { mutableStateOf(defaultAttendees) }
 
     AlertDialog(
         onDismissRequest = onDismiss,

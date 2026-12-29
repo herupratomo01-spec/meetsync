@@ -20,7 +20,7 @@ object ExportHelper {
         sb.append("ID,Judul,Kategori,Prioritas,Waktu,Lokasi,Peserta,Status Kalender\n")
         for (m in meetings) {
             val dateStr = dateFormat.format(Date(m.dateMillis))
-            sb.append("${m.id},\"${m.title}\",${m.category},${m.priority},\"$dateStr ${m.startTime}\",\"${m.location}\",\"${m.attendeeNames}\",${if (m.isSyncedToGoogleCalendar) "Tersinkron" else "Belum"}\n")
+            sb.append("${m.id},\"${m.title}\",${m.category},${m.priority},\"$dateStr ${m.startTime}\",\"${m.location}\",\"${m.attendeeNames}\",${if (m.syncedToGoogleCalendar) "Tersinkron" else "Belum"}\n")
         }
 
         sb.append("\n=== DAFTAR TUGAS & PROGRES TIM ===\n")
@@ -31,9 +31,9 @@ object ExportHelper {
         }
 
         sb.append("\n=== KINERJA ANGGOTA TIM ===\n")
-        sb.append("Nama,Email,Role,Selesai,Pending,Skor Efisiensi %\n")
+        sb.append("Nama,Role,Selesai,Pending,Skor Efisiensi %\n")
         for (mem in members) {
-            sb.append("\"${mem.name}\",\"${mem.email}\",\"${mem.role}\",${mem.tasksCompleted},${mem.tasksPending},${mem.efficiencyScore}%\n")
+            sb.append("\"${mem.name}\",\"${mem.role}\",${mem.tasksCompleted},${mem.tasksPending},${mem.efficiencyScore}%\n")
         }
 
         return sb.toString()
